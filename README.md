@@ -14,6 +14,7 @@
 | release-version-analyzer | 分析 git commits 生成结构化发布日志（changelog） | [release-version-analyzer](./release-version-analyzer) |
 | juejin-daily-checkin | 稀土掘金每日自动签到 + 免费幸运抽奖（只抽免费、绝不耗矿） | [juejin-daily-checkin](./juejin-daily-checkin) |
 | 51cto-checkin | 51CTO（blog.51cto.com）每日自动签到，有头系统 Chrome + 持久化 profile 复用登录态 | [51cto-checkin](./51cto-checkin) |
+| jd-checkin | 京东京豆每日自动签到（京豆中心 + 网页端两处），有头浏览器 + 持久化 profile 复用登录态 | [jd-checkin](./jd-checkin) |
 
 ## 快速开始
 
@@ -89,6 +90,32 @@ node scripts/login.mjs            # 首次/刷新登录态
 
 **触发词：** 51cto签到、51cto-checkin、51CTO签到
 
+### jd-checkin
+
+京东京豆每日自动签到，用 Playwright **有头浏览器**（系统 Chrome 缺失时自动回退自带 Chromium）复用专属持久化 profile 携带登录态，在同一会话里串行完成两个签到点：**京豆中心**（`bean.jd.com/myJingBean/list`）与 **网页端天天签到**（`home.jd.com` 顶部「签到领京豆」卡片）。脚本幂等，今日已签到/已领取自动跳过。
+
+**核心功能：**
+- 京豆中心：识别签到组件「今天」节点，点击「签到领京豆」按钮（图片按钮）
+- 网页端：按钮文案为「领取」则点击领取，为「赚更多」则判定今日已签到跳过
+- 两处共用同一 profile、同一浏览器会话串行执行，登录失效一次上报（`NEED_LOGIN`）
+- 结果行带两处细分：`[RESULT] <KIND> | bean=<种类>,web=<种类>`
+
+**前置要求：**
+- 首次运行登录助手 `node scripts/login.mjs`（有图形界面终端），登录态持久化至 `chrome-profile/`
+- 技能目录内安装依赖 `npm install playwright`
+- ⚠️ 本机无 chromium_headless_shell，必须用默认有头模式（严禁 `HEADLESS=1`）
+
+**用法：**
+```bash
+cd <技能目录>
+node scripts/checkin.mjs          # 签到（两处串行、幂等）
+node scripts/login.mjs            # 首次 / 登录态失效时重登
+```
+
+**退出码 / 结果行：** `0` `SUCCESS`（任一处本次成功）/ `ALREADY`（两处今日都已签，跳过） · `3` `NEED_LOGIN`（重跑 login.mjs） · `1` `FAILED | <reason>`（`no_sign_button` / `web_no_sign_button` / `web_unknown_button` / `profile_locked` 等，保留 logs/ 快照）
+
+**触发词：** 京东签到、京东京豆签到、JD 签到、jd checkin、签到领京豆、京东每日签到
+
 ## 项目结构
 
 ```
@@ -123,6 +150,15 @@ flea-skills/
 │   │   └── login.mjs                 # 一次性登录助手（有头，在 profile 中登录一次）
 │   └── references/            # 参考资料
 │       └── login-setup.md            # 登录助手使用说明
+├── jd-checkin/                # 京东京豆签到技能
+│   ├── SKILL.md                # 技能指南（两处签到判定 / 结果行 / 环境约定）
+│   ├── package.json           # 依赖声明
+│   ├── .gitignore             # 忽略 node_modules/logs/chrome-profile/cookies.json
+│   ├── scripts/               # 脚本
+│   │   ├── checkin.mjs               # 签到主脚本（京豆中心 + 网页端，有头浏览器，幂等）
+│   │   └── login.mjs                 # 一次性登录助手（有头，在 profile 中登录一次）
+│   ├── chrome-profile/        # 京东登录态（敏感，不入库）
+│   └── logs/                  # 运行日志与调试快照（不入库）
 ├── LICENSE                     # 开源协议
 ├── README.md                   # 项目说明（中文）
 └── README_EN.md                # 项目说明（英文）

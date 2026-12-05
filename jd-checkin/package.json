@@ -1,0 +1,14 @@
+{
+  "name": "jd-checkin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "京东京豆每日签到（Playwright + 一次性登录助手持久化 profile）",
+  "scripts": {
+    "start": "node scripts/checkin.mjs",
+    "login": "node scripts/login.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

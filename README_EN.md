@@ -14,6 +14,7 @@ A collection of practical agent skills.
 | release-version-analyzer | Analyze git commits to generate a structured release changelog | [release-version-analyzer](./release-version-analyzer) |
 | juejin-daily-checkin | Juejin (juejin.cn) daily auto check-in + free lottery draw (free only, never spends ore) | [juejin-daily-checkin](./juejin-daily-checkin) |
 | 51cto-checkin | 51CTO (blog.51cto.com) daily auto check-in, headed system Chrome + persistent profile reuses login state | [51cto-checkin](./51cto-checkin) |
+| jd-checkin | JD JingBean daily auto check-in (bean center + web homepage), headed browser + persistent profile reuses login state | [jd-checkin](./jd-checkin) |
 
 ## Quick Start
 
@@ -90,6 +91,32 @@ node scripts/checkin.mjs
 
 **Trigger words:** 51cto check-in, 51cto sign-in, 51cto daily check-in, 51CTO 签到
 
+### jd-checkin
+
+JD JingBean daily auto check-in. Uses Playwright with a **headed browser** (auto-falls back to bundled Chromium when system Chrome is absent) and a dedicated **persistent profile** to carry the login session. In one browser session it checks in at two places in sequence: the **bean center** (`bean.jd.com/myJingBean/list`) and the **web daily check-in** card on `home.jd.com`. Idempotent — already-claimed check-ins are skipped.
+
+**Highlights:**
+- Bean center: detects the "today" node and clicks the image button "签到领京豆"
+- Web homepage: button labeled "领取" → click to claim; "赚更多" → already signed today, skip
+- Both places share one profile and run serially in one session; a single `NEED_LOGIN` aborts both
+- Result line carries both statuses: `[RESULT] <KIND> | bean=<kind>,web=<kind>`
+
+**Prerequisites:**
+- Run the login helper `node scripts/login.mjs` once (headed browser) to log in to JD; the session persists in `chrome-profile/`
+- Install dependencies in the skill directory: `npm install playwright`
+- ⚠️ No chromium_headless_shell on this machine — keep the default headed mode (never set `HEADLESS=1`)
+
+**Usage:**
+```bash
+cd <skill-dir>
+node scripts/checkin.mjs    # Check in at both places (serial, idempotent)
+node scripts/login.mjs      # First-time login / refresh expired session
+```
+
+**Exit codes / result line:** `0` `SUCCESS` (at least one place checked in this run) / `ALREADY` (both already claimed, skipped) · `3` `NEED_LOGIN` (re-run `login.mjs`) · `1` `FAILED | <reason>` (`no_sign_button` / `web_no_sign_button` / `web_unknown_button` / `profile_locked` etc., debug snapshots kept in `logs/`)
+
+**Trigger words:** JD check-in, JD JingBean check-in, jd checkin, 京东签到, 签到领京豆
+
 ## Project Structure
 
 ```
@@ -124,6 +151,15 @@ flea-skills/
 │   │   └── login.mjs           # One-time login helper
 │   └── references/             # Reference docs
 │       └── login-setup.md      # Login helper usage
+├── jd-checkin/                 # JD JingBean check-in skill
+│   ├── SKILL.md                # Skill guide (two check-ins / result line / environment)
+│   ├── package.json            # npm metadata
+│   ├── .gitignore              # Ignores node_modules / logs / chrome-profile / cookies.json
+│   ├── scripts/                # Scripts
+│   │   ├── checkin.mjs         # Main check-in script (bean center + web, headed, idempotent)
+│   │   └── login.mjs           # One-time login helper
+│   ├── chrome-profile/         # JD login session (sensitive, not tracked)
+│   └── logs/                   # Run logs & debug snapshots (not tracked)
 ├── LICENSE                     # Open source license
 ├── README.md                   # Project README (Chinese)
 └── README_EN.md                # Project README (English)
