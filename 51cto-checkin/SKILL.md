@@ -34,12 +34,12 @@ license: MIT
 - 首次只需在登录助手里登录一次；之后每日签到直接复用。
 - 兼容回退：设置 `USE_COOKIES=1` 可退回旧的 cookies.json 模式（需先 `login.mjs` 导出）。
 
-## 安装为 WorkBuddy 技能
+## 安装为技能
 
-本目录本身即一个技能。放到技能目录即可被 agent 直接调用（无需在命令里写死绝对路径）：
+本目录本身即一个技能。放到技能目录即可被直接调用（无需在命令里写死绝对路径）：
 
-- **用户级（推荐）**：复制到 `~/.workbuddy/skills/51cto-checkin`
-- **项目级**：复制到 `<工作区>/.workbuddy/skills/51cto-checkin`
+- **用户级（推荐）**：复制到工具的用户级技能目录，目录名保持 `51cto-checkin`
+- **项目级**：复制到项目的技能目录，目录名保持 `51cto-checkin`
 
 安装后脚本基于自身位置（`__dirname`）自动定位 `chrome-profile/` 与 `logs/`，**与 cwd 无关**；
 浏览器默认 `channel: 'chrome'`，系统 Chrome 不存在时自动回退 Playwright 自带 Chromium。
@@ -128,7 +128,7 @@ $env:DEBUG='1'; node scripts/checkin.mjs
 | 1 | `FAILED \| no_sign_button` | 未找到签到按钮 | 开 `DEBUG=1` 看 `logs/debug-nobtn-*.html` 快照 |
 | 1 | `FAILED \| no_success_signal` | 点击后无成功标识 | 开 `DEBUG=1` 看 `logs/debug-result-*.html` 快照 |
 
-## 每日自动化（在 WorkBuddy 内）
+## 每日自动化
 
 当前为 **2 个**同名 recurring 任务「51cto每日签到」：每日 **09:50** 主任务 + **21:00** 兜底补签
 （原 09:00 / 15:00 时间点已废弃）。调度器不支持单任务多值 `BYHOUR`，故拆成两个同提示词任务。

@@ -80,7 +80,7 @@ bash juejin-daily-checkin/scripts/run.sh
 
 **用法：**
 ```bash
-# 已安装为 WorkBuddy 技能后，直接「调用 51cto-checkin 技能」即可；手动运行：
+# 已安装为技能后，直接「调用 51cto-checkin 技能」即可；手动运行：
 cd <技能目录>
 node scripts/checkin.mjs          # 签到（幂等）
 node scripts/login.mjs            # 首次/刷新登录态
