@@ -71,8 +71,8 @@ function isLoginPage(url, text) {
   if (/passport\.jd\.com|login\.jd\.com|reg\.jd\.com/.test(url || '')) return true;
   // 页面含明确登录引导文案
   const loginCue = /你好，请登录|请登录|立即登录|账号登录|扫码登录|扫码登录更便捷|登录\/注册/.test(text || '');
-  // 已登录的强特征：我的京豆 / 签到领金豆 模块存在
-  const loggedCue = /我的京豆|签到领金豆|豆说明|京豆明细/.test(text || '');
+  // 已登录特征：两站文案不同（bean 为「签到领金豆」，home 为「签到领京豆」）
+  const loggedCue = /我的京豆|签到领金豆|签到领京豆|豆说明|京豆明细/.test(text || '');
   return loginCue && !loggedCue;
 }
 // 今日已签到 / 已领取：
@@ -145,7 +145,7 @@ async function findSignButton(page) {
 // 2026-12-05 实测 DOM：顶部「我的京东」钱包区
 //   <div class="_bottomBarCard_xxx">…「签到领京豆 / 做任务赚更多京豆」…
 //     <button class="_actionBtn_xxx _checkInBtn_xxx">赚更多</button></div>
-// 用户约定：按钮文案「赚更多」= 今日已签到，跳过；「领取」= 可点击领取。
+// 用户约定：按钮文案「赚更多」= 今日已签到，跳过；「领取」/「立即签到」= 可点击签到领取。
 // class 带构建哈希，故只用 class 前缀 + 邻近文案定位，不写死完整类名。
 async function findWebSignButton(page) {
   return await page.evaluate(() => {
@@ -183,18 +183,25 @@ async function doWebSignIn(page) {
   log('INFO', `打开网页端签到页：${HOME_URL}`);
   await page.goto(HOME_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
   // 该页区块为异步渲染，轮询等待按钮出现（最多约 15 秒）
+  // 注意：home.jd.com 即使已登录，顶部也常保留「你好，请登录」占位文案，
+  // 卡片渲染前不能据此判定未登录，否则会误报 NEED_LOGIN。
   let btn = null;
   for (let i = 0; i < 10; i++) {
     await page.waitForTimeout(1500);
-    const text = await readText(page).catch(() => '');
-    if (isLoginPage(page.url(), text)) {
-      log('ERROR', '网页端未登录 / 登录态失效。');
+    // 只有明确跳转到登录站才算登录失效
+    if (/passport\.jd\.com|login\.jd\.com|reg\.jd\.com/.test(page.url())) {
+      log('ERROR', '网页端未登录 / 登录态失效（跳转登录页）。');
       return { kind: 'NEED_LOGIN' };
     }
     btn = await findWebSignButton(page);
     if (btn) break;
   }
   if (!btn) {
+    const text = await readText(page).catch(() => '');
+    if (isLoginPage(page.url(), text)) {
+      log('ERROR', '网页端未登录 / 登录态失效。');
+      return { kind: 'NEED_LOGIN' };
+    }
     log('WARN', '网页端未找到「签到领京豆」卡片按钮，保存快照。');
     await dumpDebug(page, 'web-nobtn');
     return { kind: 'FAILED', detail: 'web_no_sign_button' };
@@ -204,12 +211,12 @@ async function doWebSignIn(page) {
     log('INFO', '网页端今日已签到 / 已领取（幂等跳过）。');
     return { kind: 'ALREADY' };
   }
-  if (!/领取/.test(btn.text)) {
+  if (!/领取|立即签到/.test(btn.text)) {
     log('WARN', `网页端按钮文案未识别：${btn.text}，不点击，保存快照。`);
     await dumpDebug(page, 'web-unknown');
     return { kind: 'FAILED', detail: 'web_unknown_button' };
   }
-  log('INFO', '网页端点击「领取」按钮…');
+  log('INFO', `网页端点击「${btn.text}」按钮…`);
   await page.locator('[data-jdcheckin-web="1"]').first().click();
   await page.waitForTimeout(3500);
   const after = await findWebSignButton(page);
@@ -231,27 +238,33 @@ async function doWebSignIn(page) {
 async function doBeanSignIn(page) {
   log('INFO', `打开签到页：${SIGN_URL}`);
   await page.goto(SIGN_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  // 京豆模块多为 JS 异步渲染，多等一会避免误读游客态；期间京东会重定向到登录页
-  await page.waitForTimeout(4000);
-  let text = await readText(page);
-  log('INFO', `当前页面：${page.url()}`);
+  // 京豆模块为 JS 异步渲染：实测「今天」节点与图片按钮可晚至 10s 才出现，
+  // 固定等 4s 会误报 no_sign_button，改为轮询到可判定状态（最多约 21s）。
+  let text = '';
+  let btn = null;
+  for (let i = 0; i < 15; i++) {
+    if (i) await page.waitForTimeout(1500);
+    text = await readText(page).catch(() => '');
+    if (i === 0) log('INFO', `当前页面：${page.url()}`);
 
-  // 步骤 1：登录失效
-  if (isLoginPage(page.url(), text)) {
-    log('ERROR', '未登录 / 登录态失效。请人工运行登录助手（有头浏览器登录一次）：\n  node "E:/fleaworkspace/flea-skills/jd-checkin/scripts/login.mjs"');
-    await dumpDebug(page, 'login');
-    return { kind: 'NEED_LOGIN' };
+    // 步骤 1：登录失效
+    if (isLoginPage(page.url(), text)) {
+      log('ERROR', '未登录 / 登录态失效。请人工运行登录助手（有头浏览器登录一次）：\n  node "E:/fleaworkspace/flea-skills/jd-checkin/scripts/login.mjs"');
+      await dumpDebug(page, 'login');
+      return { kind: 'NEED_LOGIN' };
+    }
+
+    // 步骤 2：今日已签到 / 已领取（先于找按钮，避免误点禁用态）
+    if (await isAlreadyToday(page)) {
+      log('INFO', '京豆中心今日已签到 / 已领取（幂等跳过）。');
+      if (DEBUG) await page.screenshot({ path: path.join(LOG_DIR, `debug-${Date.now()}.png`) }).catch(() => {});
+      return { kind: 'ALREADY' };
+    }
+
+    // 步骤 3：按钮出现后再点击
+    btn = await findSignButton(page);
+    if (btn) break;
   }
-
-  // 步骤 2：今日已签到 / 已领取（先于找按钮，避免误点禁用态）
-  if (await isAlreadyToday(page)) {
-    log('INFO', '京豆中心今日已签到 / 已领取（幂等跳过）。');
-    if (DEBUG) await page.screenshot({ path: path.join(LOG_DIR, `debug-${Date.now()}.png`) }).catch(() => {});
-    return { kind: 'ALREADY' };
-  }
-
-  // 步骤 3：找签到按钮并点击
-  const btn = await findSignButton(page);
   if (!btn) {
     log('WARN', '未找到「签到领金豆」按钮，保存快照用于排查。');
     await dumpDebug(page, 'nobtn');
