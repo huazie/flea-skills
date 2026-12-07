@@ -247,8 +247,9 @@ async function doBeanSignIn(page) {
     text = await readText(page).catch(() => '');
     if (i === 0) log('INFO', `当前页面：${page.url()}`);
 
-    // 步骤 1：登录失效
-    if (isLoginPage(page.url(), text)) {
+    // 步骤 1：登录失效。URL 跳转即时判定；「你好，请登录」占位在内容异步渲染前
+    // 常驻（2026-12-07 实测），文案判定只在轮询末尾做，避免把已登录误判为未登录。
+    if (isLoginPage(page.url(), i === 14 ? text : '')) {
       log('ERROR', '未登录 / 登录态失效。请人工运行登录助手（有头浏览器登录一次）：\n  node "E:/fleaworkspace/flea-skills/jd-checkin/scripts/login.mjs"');
       await dumpDebug(page, 'login');
       return { kind: 'NEED_LOGIN' };
