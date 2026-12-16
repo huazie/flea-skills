@@ -53,7 +53,7 @@ function exit(code) { flushLog(); process.exit(code); }
 // ---------- 浏览器启动 ----------
 async function launch() {
   const channel = process.env.BROWSER_CHANNEL ?? 'chrome';
-  const args = ['--disable-blink-features=AutomationControlled'];
+  const args = ['--disable-blink-features=AutomationControlled', '--no-proxy-server'];
   const opts = { headless: HEADLESS, args, locale: 'zh-CN' };
   try {
     const ctx = await chromium.launchPersistentContext(PROFILE_DIR, { ...opts, channel });

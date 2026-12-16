@@ -133,7 +133,7 @@ async function refreshCookies(context) {
 // · 旧模式：普通 launch + newContext + addCookies
 async function launch() {
   const channel = process.env.BROWSER_CHANNEL ?? 'chrome';
-  const args = ['--disable-blink-features=AutomationControlled'];
+  const args = ['--disable-blink-features=AutomationControlled', '--no-proxy-server'];
 
   if (USE_PROFILE) {
     const opts = { headless: HEADLESS, args, locale: 'zh-CN' };
