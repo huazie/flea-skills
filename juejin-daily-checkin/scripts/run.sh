@@ -64,6 +64,11 @@ mkdir -p "$OUT"
 AB() { "$NODE" "$ABJS" "$@"; }
 PARSE() { "$NODE" "$D/parse.js"; }
 
+# 直连不走系统代理（参照 51cto-checkin/scripts/checkin.mjs 的 --no-proxy-server）：
+# juejin.cn 国内可达；历史多次因「系统代理开启但代理客户端未运行」（7890 无监听死代理）
+# 导致 ERR_PROXY_CONNECTION_FAILED → eval 全空、漏签漏抽。仅作用于本脚本的 AB 调用。
+export AGENT_BROWSER_ARGS="--no-proxy-server"
+
 # 自愈：清理 agent-browser 残留的 stale daemon 状态文件（坑 12 / 2026-11-14 实测根因）
 # 现象：daemon 进程崩溃后 default.pid 仍指向已死 PID → 所有 AB 命令连幽灵 daemon →
 #       open 报「exited early without DevToolsActivePort」→ eval 全空 → free_count 误读 0 漏抽。
